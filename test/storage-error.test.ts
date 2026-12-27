@@ -38,18 +38,22 @@ test("throwing sessionStorage does not reload or throw", async (t) => {
     },
     location: { reload: () => { reloads += 1; } },
   };
-  for (const [key, value] of Object.entries(globals)) {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-    t.after(() => {
+  let uninstall = () => {};
+  const previousDescriptors = new Map();
+  t.after(() => {
+    uninstall();
+    for (const [key, previous] of previousDescriptors) {
       if (previous) Object.defineProperty(globalThis, key, previous);
       else Reflect.deleteProperty(globalThis, key);
-    });
+    }
+  });
+  for (const [key, value] of Object.entries(globals)) {
+    previousDescriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
 
   const { installChunkReload } = await import("../dist/install.js");
-  const uninstall = installChunkReload();
-  t.after(uninstall);
+  uninstall = installChunkReload();
   const fire = (type: string, event: unknown) => {
     for (const listener of listeners.get(type) ?? []) listener(event);
   };
@@ -65,6 +69,7 @@ test("throwing sessionStorage does not reload or throw", async (t) => {
     assert.doesNotThrow(() => fire("error", { error: failure }));
     assert.doesNotThrow(() => fire("unhandledrejection", { reason: failure }));
     assert.equal(reloads, 0);
+    assert.ok(getItemCalls > 0);
   });
 
   await t.test("when sessionStorage.setItem throws, listener does not throw or reload", () => {
@@ -75,6 +80,7 @@ test("throwing sessionStorage does not reload or throw", async (t) => {
     assert.doesNotThrow(() => fire("error", { error: failure }));
     assert.doesNotThrow(() => fire("unhandledrejection", { reason: failure }));
     assert.equal(reloads, 0);
+    assert.ok(setItemCalls > 0);
   });
 });
 test("vite:preloadError does not preventDefault when sessionStorage throws", async (t) => {
@@ -113,18 +119,22 @@ test("vite:preloadError does not preventDefault when sessionStorage throws", asy
     },
     location: { reload: () => { reloads += 1; } },
   };
-  for (const [key, value] of Object.entries(globals)) {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-    t.after(() => {
+  let uninstall = () => {};
+  const previousDescriptors = new Map();
+  t.after(() => {
+    uninstall();
+    for (const [key, previous] of previousDescriptors) {
       if (previous) Object.defineProperty(globalThis, key, previous);
       else Reflect.deleteProperty(globalThis, key);
-    });
+    }
+  });
+  for (const [key, value] of Object.entries(globals)) {
+    previousDescriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
 
   const { installChunkReload } = await import("../dist/install.js");
-  const uninstall = installChunkReload();
-  t.after(uninstall);
+  uninstall = installChunkReload();
   assert.equal(listeners.get("vite:preloadError")?.length, 1);
   const firePreloadError = () => {
     const event = {
